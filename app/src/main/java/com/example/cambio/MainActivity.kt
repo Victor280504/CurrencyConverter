@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.cambio.ui.theme.CambioTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 // Modelo de dados para a cotação
 data class Cotacao(val moeda: String, val valor: String, val data: String)
 
@@ -54,7 +56,7 @@ fun CurrencyConverterApp() {
     }
 
 
-    MaterialTheme {
+    CambioTheme {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -72,57 +74,64 @@ fun CurrencyConverterApp() {
             )
 
             Spacer(modifier = Modifier.height(16.dp))
-                // Campo para inserção do valor
-                var inputValue by remember { mutableStateOf("") }
-                BasicTextField(
-                    value = inputValue,
-                    onValueChange = { inputValue = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(15.dp),
-                    singleLine = true,
-                    decorationBox = { innerTextField ->
+            // Campo para inserção do valor
+            var inputValue by remember { mutableStateOf("") }
+            BasicTextField(
+                value = inputValue,
+                onValueChange = { inputValue = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(6.dp),
+                singleLine = true,
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier
+                            .height(32.dp)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(8.dp)
-                                .background(Color.LightGray),
+                                .padding(horizontal = 6.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
-                            if (inputValue.isEmpty()) Text(
-                                stringResource(id = R.string.enter_value_hint),
-                                color = Color.Gray
-                            )
+                            if (inputValue.isEmpty()) {
+                                Text(
+                                    text = stringResource(id = R.string.enter_value_hint),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                             innerTextField()
                         }
                     }
-               )
+                },
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Campo de seleção de conversão
-
             val conversionOptions = listOf(
                 stringResource(id = R.string.euro_to_real),
                 stringResource(id = R.string.real_to_euro),
                 stringResource(id = R.string.dollar_to_real),
                 stringResource(id = R.string.dollar_to_euro)
             )
-            val locale = Resources.getSystem().configuration.locales[0].language
-            val menuColor = if (locale == "pt") Color.LightGray else Color.Magenta
             var selectedConversion by remember { mutableStateOf(conversionOptions.first()) }
             DropdownMenuField(
                 options = conversionOptions,
                 selectedOption = selectedConversion,
                 onOptionSelected = { selectedConversion = it },
-                colorMenu=menuColor
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Campo para exibição do resultado da conversão
             Text(
-                text = stringResource(id = R.string.result_text, (inputValue.toDoubleOrNull() ?: 0.0) * 5.0),
+                text = stringResource(
+                    id = R.string.result_text,
+                    (inputValue.toDoubleOrNull() ?: 0.0) * 5.0
+                ),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -168,49 +177,53 @@ suspend fun buscarCotacoes(): List<Cotacao> {
 
 //Recuperando a cotação do dia 07/02/2025
 suspend fun buscarCotacaoDolar(data: String): Cotacao {
-    val response:String? =mLoad("https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarDia(dataCotacao=@dataCotacao)?@dataCotacao=%2702-07-2025%27&\$top=100&\$format=json&\$select=cotacaoCompra,dataHoraCotacao")?.readText()
-    Log.v("Retorno:","retorno:"+response)
+    val response: String? =
+        mLoad("https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarDia(dataCotacao=@dataCotacao)?@dataCotacao=%2702-07-2025%27&\$top=100&\$format=json&\$select=cotacaoCompra,dataHoraCotacao")?.readText()
+    Log.v("Retorno:", "retorno:" + response)
     return Cotacao("Dólar", "5,75", data)
 
 }
+
 suspend fun mLoad(string: String): BufferedReader? {
     val url: URL = mStringToURL(string)!!
     val connection: HttpsURLConnection?
     try {
         connection = url.openConnection() as HttpsURLConnection
-        connection.requestMethod= "GET"
-        connection.connectTimeout= 20000
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 20000
         connection.connect()
 
-        Log.v("PDM", "Response Code: "+connection.responseCode)
-        Log.v("PDM", "Response: "+connection.responseMessage)
+        Log.v("PDM", "Response Code: " + connection.responseCode)
+        Log.v("PDM", "Response: " + connection.responseMessage)
 
         val inputStream: InputStream = connection.inputStream
         val bufferedInputStream = BufferedInputStream(inputStream)
         return bufferedInputStream.bufferedReader(Charsets.UTF_8)
     } catch (e: IOException) {
         e.printStackTrace()
-        Log.v("PDM", "Erro de comunicação: "+e.message)
+        Log.v("PDM", "Erro de comunicação: " + e.message)
 
     }
     return null
 }
+
 // Function to convert string to URL
 private fun mStringToURL(string: String): URL? {
     try {
         return URL(string)
     } catch (e: MalformedURLException) {
         e.printStackTrace()
-        Log.v("PDM", "Erro de formatação da URL: "+e.message)
+        Log.v("PDM", "Erro de formatação da URL: " + e.message)
     }
     return null
 }
+
 @Composable
 fun DropdownMenuField(
     options: List<String>,
     selectedOption: String,
     onOptionSelected: (String) -> Unit,
-    colorMenu: Color
+    colorMenu: Color = MaterialTheme.colorScheme.primary
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -221,8 +234,7 @@ fun DropdownMenuField(
 
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(colorMenu)
+            onDismissRequest = { expanded = false }
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
@@ -230,7 +242,7 @@ fun DropdownMenuField(
                         onOptionSelected(option)
                         expanded = false
                     },
-                    text = { Text(option) }
+                    text = { Text(text = option, style = MaterialTheme.typography.labelSmall) }
                 )
             }
         }
